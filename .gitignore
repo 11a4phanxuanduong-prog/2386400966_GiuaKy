@@ -10,3 +10,4 @@ frontend/.dart_tool/
 backend/app/frontend/
 backend/web/openapi.json
 *.docx.tmp
+demo/
