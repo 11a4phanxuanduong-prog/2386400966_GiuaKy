@@ -10,6 +10,8 @@ Hệ thống thi TOEIC Reading gồm:
 
 Dự án được xây dựng trên starter của giảng viên `full-stack-fastapi-template-0.12.0` (giữ đăng nhập JWT, giao diện React), thay Postgres bằng **SQL Server** và thay module Items bằng module đề thi.
 
+> Thư mục `starter-full-stack-fastapi-template-0.12.0/` là bản gốc nguyên vẹn của starter do giảng viên cung cấp (để đối chiếu). Mã đang chạy nằm ở `backend/` (đã chỉnh từ starter).
+
 ## Chức năng
 - **Giảng viên (web):** import đề từ file Word có thẻ `[2386400966_...]`, kiểm tra nghiêm ngặt (có lỗi thì không lưu gì và trả danh sách lỗi), xem trước/sửa câu hỏi, xuất bản, thống kê (lượt thi, điểm trung bình, Top 10 câu sai nhiều).
 - **Sinh viên (mobile):** xem danh sách đề đã xuất bản, làm bài 75 phút (cảnh báo gần hết giờ, tự nộp khi hết giờ), đổi/xóa đáp án, đếm câu chưa làm và xác nhận khi nộp, xem kết quả đúng/sai/bỏ qua và đáp án chi tiết. Chấm điểm ở server (đúng × 5, tối đa 495).
