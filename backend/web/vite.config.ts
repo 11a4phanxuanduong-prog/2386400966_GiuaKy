@@ -1,9 +1,26 @@
-import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react";
+import path from "node:path"
+import tailwindcss from "@tailwindcss/vite"
+import { tanstackRouter } from "@tanstack/router-plugin/vite"
+import react from "@vitejs/plugin-react-swc"
+import { defineConfig } from "vite"
 
-// build -> ../app/static (FastAPI phuc vu); dev: proxy /api -> backend :8000
+// https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react()],
-  build: { outDir: "../app/static", emptyOutDir: true },
-  server: { proxy: { "/api": "http://localhost:8000" } },
-});
+  build: {
+    outDir: "../app/frontend",
+    emptyOutDir: true,
+  },
+  resolve: {
+    alias: {
+      "@": path.resolve(import.meta.dirname, "./src"),
+    },
+  },
+  plugins: [
+    tanstackRouter({
+      target: "react",
+      autoCodeSplitting: true,
+    }),
+    react(),
+    tailwindcss(),
+  ],
+})

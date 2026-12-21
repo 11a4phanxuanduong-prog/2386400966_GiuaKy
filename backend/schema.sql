@@ -1,76 +1,124 @@
--- SQL Server schema: TOEIC Reading (MSSV 2386400966)
-IF DB_ID(N'ToeicReading') IS NULL CREATE DATABASE ToeicReading;
+BEGIN TRANSACTION;
+
+CREATE TABLE alembic_version (
+    version_num VARCHAR(32) NOT NULL, 
+    CONSTRAINT alembic_version_pkc PRIMARY KEY (version_num)
+);
+
 GO
-USE ToeicReading;
-GO
+
+-- Running upgrade  -> 0001
 
 CREATE TABLE exams (
-    id               INT IDENTITY(1,1) PRIMARY KEY,
-    title            NVARCHAR(200) NOT NULL,
-    duration_minutes INT NOT NULL DEFAULT 75,
-    total_questions  INT NOT NULL DEFAULT 0,
-    status           TINYINT NOT NULL DEFAULT 0,   -- 0=DRAFT, 1=PUBLISHED, 2=CLOSED
-    published_at     DATETIME2 NULL,
-    created_at       DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
-    CONSTRAINT CK_exams_status CHECK (status IN (0,1,2))
+    id INTEGER NOT NULL IDENTITY, 
+    title NVARCHAR(200) NOT NULL, 
+    duration_minutes INTEGER NOT NULL, 
+    total_questions INTEGER NOT NULL, 
+    status INTEGER NOT NULL, 
+    published_at DATETIME NULL, 
+    created_at DATETIME NOT NULL, 
+    PRIMARY KEY (id)
 );
 
--- Part 6/7 reading group (Part 5 questions have passage_id = NULL)
-CREATE TABLE passages (
-    id                  INT IDENTITY(1,1) PRIMARY KEY,
-    exam_id             INT NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
-    part                TINYINT NOT NULL CHECK (part IN (6,7)),
-    sort_order          INT NOT NULL,
-    content             NVARCHAR(MAX) NULL,
-    image_url           NVARCHAR(500) NULL,
-    allow_shuffle_questions BIT NOT NULL DEFAULT 0
+GO
+
+CREATE TABLE [user] (
+    email VARCHAR(255) NOT NULL, 
+    is_active BIT NOT NULL, 
+    is_superuser BIT NOT NULL, 
+    full_name NVARCHAR(255) NULL, 
+    id UNIQUEIDENTIFIER NOT NULL, 
+    hashed_password VARCHAR(max) NOT NULL, 
+    created_at DATETIMEOFFSET NULL, 
+    PRIMARY KEY (id)
 );
 
-CREATE TABLE questions (
-    id                      INT IDENTITY(1,1) PRIMARY KEY,
-    exam_id                 INT NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
-    passage_id              INT NULL REFERENCES passages(id),
-    part                    TINYINT NOT NULL CHECK (part IN (5,6,7)),
-    number                  INT NOT NULL,          -- 101..200
-    content                 NVARCHAR(MAX) NULL,    -- NULL allowed for Part 6
-    correct_label           CHAR(1) NOT NULL CHECK (correct_label IN ('A','B','C','D')),
-    hint                    NVARCHAR(MAX) NULL,
-    allow_shuffle_question  BIT NOT NULL DEFAULT 0,
-    allow_shuffle_options   BIT NOT NULL DEFAULT 0,
-    CONSTRAINT UQ_questions_exam_number UNIQUE (exam_id, number)
-);
+GO
 
-CREATE TABLE options (
-    id           INT IDENTITY(1,1) PRIMARY KEY,
-    question_id  INT NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
-    label        CHAR(1) NOT NULL CHECK (label IN ('A','B','C','D')),
-    content      NVARCHAR(1000) NOT NULL,
-    CONSTRAINT UQ_options_question_label UNIQUE (question_id, label)
-);
+CREATE UNIQUE INDEX ix_user_email ON [user] (email);
+
+GO
 
 CREATE TABLE attempts (
-    id            INT IDENTITY(1,1) PRIMARY KEY,
-    exam_id       INT NOT NULL REFERENCES exams(id),
-    student_code  NVARCHAR(50) NOT NULL,
-    started_at    DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
-    submitted_at  DATETIME2 NULL,
-    auto_submitted BIT NOT NULL DEFAULT 0,        -- 1 = timed out
-    correct_count INT NULL,
-    wrong_count   INT NULL,
-    skipped_count INT NULL
+    id INTEGER NOT NULL IDENTITY, 
+    exam_id INTEGER NOT NULL, 
+    student_code NVARCHAR(50) NOT NULL, 
+    started_at DATETIME NOT NULL, 
+    submitted_at DATETIME NULL, 
+    auto_submitted BIT NOT NULL, 
+    correct_count INTEGER NULL, 
+    wrong_count INTEGER NULL, 
+    skipped_count INTEGER NULL, 
+    PRIMARY KEY (id), 
+    FOREIGN KEY(exam_id) REFERENCES exams (id)
 );
+
+GO
+
+CREATE TABLE passages (
+    id INTEGER NOT NULL IDENTITY, 
+    exam_id INTEGER NOT NULL, 
+    part INTEGER NOT NULL, 
+    sort_order INTEGER NOT NULL, 
+    content NTEXT NULL, 
+    image_url NVARCHAR(500) NULL, 
+    allow_shuffle_questions BIT NOT NULL, 
+    PRIMARY KEY (id), 
+    FOREIGN KEY(exam_id) REFERENCES exams (id) ON DELETE CASCADE
+);
+
+GO
+
+CREATE TABLE questions (
+    id INTEGER NOT NULL IDENTITY, 
+    exam_id INTEGER NOT NULL, 
+    passage_id INTEGER NULL, 
+    part INTEGER NOT NULL, 
+    number INTEGER NOT NULL, 
+    content NTEXT NULL, 
+    correct_label VARCHAR(1) NOT NULL, 
+    hint NTEXT NULL, 
+    allow_shuffle_question BIT NOT NULL, 
+    allow_shuffle_options BIT NOT NULL, 
+    PRIMARY KEY (id), 
+    FOREIGN KEY(exam_id) REFERENCES exams (id) ON DELETE CASCADE, 
+    FOREIGN KEY(passage_id) REFERENCES passages (id), 
+    CONSTRAINT [UQ_questions_exam_number] UNIQUE (exam_id, number)
+);
+
+GO
 
 CREATE TABLE answers (
-    id           INT IDENTITY(1,1) PRIMARY KEY,
-    attempt_id   INT NOT NULL REFERENCES attempts(id) ON DELETE CASCADE,
-    question_id  INT NOT NULL REFERENCES questions(id),
-    selected_label CHAR(1) NULL CHECK (selected_label IN ('A','B','C','D')),  -- NULL = skipped
-    is_correct   BIT NULL,
-    CONSTRAINT UQ_answers_attempt_question UNIQUE (attempt_id, question_id)
+    id INTEGER NOT NULL IDENTITY, 
+    attempt_id INTEGER NOT NULL, 
+    question_id INTEGER NOT NULL, 
+    selected_label VARCHAR(1) NULL, 
+    is_correct BIT NULL, 
+    PRIMARY KEY (id), 
+    FOREIGN KEY(attempt_id) REFERENCES attempts (id) ON DELETE CASCADE, 
+    FOREIGN KEY(question_id) REFERENCES questions (id), 
+    CONSTRAINT [UQ_answers_attempt_question] UNIQUE (attempt_id, question_id)
 );
 
-CREATE INDEX IX_questions_exam   ON questions(exam_id, number);
-CREATE INDEX IX_passages_exam    ON passages(exam_id, sort_order);
-CREATE INDEX IX_attempts_exam    ON attempts(exam_id);
-CREATE INDEX IX_answers_question ON answers(question_id, is_correct);
 GO
+
+CREATE TABLE options (
+    id INTEGER NOT NULL IDENTITY, 
+    question_id INTEGER NOT NULL, 
+    label VARCHAR(1) NOT NULL, 
+    content NVARCHAR(1000) NOT NULL, 
+    PRIMARY KEY (id), 
+    FOREIGN KEY(question_id) REFERENCES questions (id) ON DELETE CASCADE, 
+    CONSTRAINT [UQ_options_question_label] UNIQUE (question_id, label)
+);
+
+GO
+
+INSERT INTO alembic_version (version_num) OUTPUT inserted.version_num VALUES ('0001');
+
+GO
+
+COMMIT;
+
+GO
+

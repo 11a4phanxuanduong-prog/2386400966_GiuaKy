@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
-from app.core.db import get_session
+from app.api.deps import get_current_user, get_db
 from app.main import app
 
 SAMPLE = Path(__file__).parents[2] / "docs" / "TOEIC_Sample_2386400966.docx"
@@ -23,7 +23,8 @@ def client():
         with Session(engine) as s:
             yield s
 
-    app.dependency_overrides[get_session] = override
+    app.dependency_overrides[get_db] = override
+    app.dependency_overrides[get_current_user] = lambda: object()  # gia lap giang vien da dang nhap
     yield TestClient(app)
     app.dependency_overrides.clear()
 

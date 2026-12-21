@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from app.core.config import settings
-from app.core.db import get_session
+from app.api.deps import SessionDep, get_current_user
 from app.models import PUBLISHED, Answer, Attempt, Exam, Question, utcnow
 from app.service import exam_code, exam_detail
 
@@ -23,7 +23,7 @@ def _published(session: Session, exam_id: int) -> Exam:
 
 
 @router.get("/exams")
-def published_exams(session: Session = Depends(get_session)):
+def published_exams(session: SessionDep):
     exams = session.exec(select(Exam).where(Exam.status == PUBLISHED).order_by(Exam.id)).all()
     return [{"id": e.id, "code": exam_code(e), "title": e.title,
              "duration_minutes": e.duration_minutes, "total_questions": e.total_questions} for e in exams]
@@ -46,7 +46,7 @@ def _shuffle(detail: dict) -> None:
 
 
 @router.get("/exams/{exam_id}")
-def exam_for_student(exam_id: int, session: Session = Depends(get_session)):
+def exam_for_student(exam_id: int, session: SessionDep):
     detail = exam_detail(session, _published(session, exam_id), with_answers=False)
     _shuffle(detail)
     return detail
@@ -57,7 +57,7 @@ class StartIn(BaseModel):
 
 
 @router.post("/exams/{exam_id}/start", status_code=201)
-def start_attempt(exam_id: int, body: StartIn, session: Session = Depends(get_session)):
+def start_attempt(exam_id: int, body: StartIn, session: SessionDep):
     exam = _published(session, exam_id)
     code = body.student_code.strip()
     if not code:
@@ -81,7 +81,7 @@ class SubmitIn(BaseModel):
 
 
 @router.post("/attempts/{attempt_id}/submit")
-def submit(attempt_id: int, body: SubmitIn, session: Session = Depends(get_session)):
+def submit(attempt_id: int, body: SubmitIn, session: SessionDep):
     att = session.get(Attempt, attempt_id)
     if not att:
         raise HTTPException(404, "Không tìm thấy lượt thi.")
@@ -112,7 +112,7 @@ def submit(attempt_id: int, body: SubmitIn, session: Session = Depends(get_sessi
 
 
 @router.get("/attempts/{attempt_id}/result")
-def result(attempt_id: int, session: Session = Depends(get_session)):
+def result(attempt_id: int, session: SessionDep):
     att = session.get(Attempt, attempt_id)
     if not att:
         raise HTTPException(404, "Không tìm thấy lượt thi.")

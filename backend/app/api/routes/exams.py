@@ -4,16 +4,16 @@ from pydantic import BaseModel
 from sqlmodel import Session, col, func, select
 
 from app.core.config import settings
-from app.core.db import get_session
+from app.api.deps import SessionDep, get_current_user
 from app.models import CLOSED, PUBLISHED, Attempt, Exam, Option, Passage, Question, utcnow
 from app.parser import parse_docx, summarize
 from app.service import exam_code, exam_detail, save_parsed
 
-router = APIRouter(prefix="/exams", tags=["exams"])
+router = APIRouter(prefix="/exams", tags=["exams"], dependencies=[Depends(get_current_user)])
 
 
 @router.post("/import", status_code=201)
-async def import_exam(file: UploadFile = File(...), session: Session = Depends(get_session)):
+async def import_exam(session: SessionDep, file: UploadFile = File(...)):
     if not (file.filename or "").lower().endswith(".docx"):
         raise HTTPException(422, {"errors": [{"check": "tags", "message": "Chỉ chấp nhận định dạng .docx."}],
                                   "checks": summarize([])})
@@ -30,7 +30,7 @@ async def import_exam(file: UploadFile = File(...), session: Session = Depends(g
 
 
 @router.get("")
-def list_exams(q: str = "", status: int | None = None, session: Session = Depends(get_session)):
+def list_exams(session: SessionDep, q: str = "", status: int | None = None):
     stmt = select(Exam).order_by(col(Exam.created_at).desc())
     if q:
         stmt = stmt.where(col(Exam.title).contains(q))
@@ -64,7 +64,7 @@ class QuestionEdit(BaseModel):
 
 # Dat truoc /{exam_id} de khong bi nuot route
 @router.patch("/questions/{question_id}")
-def edit_question(question_id: int, body: QuestionEdit, session: Session = Depends(get_session)):
+def edit_question(question_id: int, body: QuestionEdit, session: SessionDep):
     q = session.get(Question, question_id)
     if not q:
         raise HTTPException(404, "Không tìm thấy câu hỏi.")
@@ -100,7 +100,7 @@ class PassageEdit(BaseModel):
 
 
 @router.patch("/passages/{passage_id}")
-def edit_passage(passage_id: int, body: PassageEdit, session: Session = Depends(get_session)):
+def edit_passage(passage_id: int, body: PassageEdit, session: SessionDep):
     p = session.get(Passage, passage_id)
     if not p:
         raise HTTPException(404, "Không tìm thấy đoạn văn.")
@@ -111,12 +111,12 @@ def edit_passage(passage_id: int, body: PassageEdit, session: Session = Depends(
 
 
 @router.get("/{exam_id}")
-def preview_exam(exam_id: int, session: Session = Depends(get_session)):
+def preview_exam(exam_id: int, session: SessionDep):
     return exam_detail(session, _get(session, exam_id), with_answers=True)
 
 
 @router.post("/{exam_id}/publish")
-def publish(exam_id: int, session: Session = Depends(get_session)):
+def publish(exam_id: int, session: SessionDep):
     exam = _get(session, exam_id)
     exam.status = PUBLISHED
     exam.published_at = utcnow()
@@ -126,7 +126,7 @@ def publish(exam_id: int, session: Session = Depends(get_session)):
 
 
 @router.post("/{exam_id}/close")
-def close(exam_id: int, session: Session = Depends(get_session)):
+def close(exam_id: int, session: SessionDep):
     exam = _get(session, exam_id)
     exam.status = CLOSED
     session.add(exam)
@@ -135,7 +135,7 @@ def close(exam_id: int, session: Session = Depends(get_session)):
 
 
 @router.delete("/{exam_id}", status_code=204)
-def delete_exam(exam_id: int, session: Session = Depends(get_session)):
+def delete_exam(exam_id: int, session: SessionDep):
     exam = _get(session, exam_id)
     n = session.exec(select(func.count()).select_from(Attempt).where(Attempt.exam_id == exam_id)).one()
     if n:

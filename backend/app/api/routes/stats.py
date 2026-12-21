@@ -5,11 +5,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 
 from app.core.config import settings
-from app.core.db import get_session
+from app.api.deps import SessionDep, get_current_user
 from app.models import PUBLISHED, Answer, Attempt, Exam, Question
 from app.service import exam_code
 
-router = APIRouter(prefix="/stats", tags=["stats"])
+router = APIRouter(prefix="/stats", tags=["stats"], dependencies=[Depends(get_current_user)])
 
 
 def score(correct: int) -> int:
@@ -59,7 +59,7 @@ def _top_missed(session: Session, attempt_ids: list[int], limit: int = 10) -> li
 
 
 @router.get("/overview")
-def overview(session: Session = Depends(get_session)):
+def overview(session: SessionDep):
     exams = session.exec(select(Exam).order_by(Exam.id)).all()
     attempts = _submitted(session)
     per_exam = []
@@ -79,7 +79,7 @@ def overview(session: Session = Depends(get_session)):
 
 
 @router.get("/exams/{exam_id}")
-def exam_stats(exam_id: int, session: Session = Depends(get_session)):
+def exam_stats(exam_id: int, session: SessionDep):
     exam = session.get(Exam, exam_id)
     if not exam:
         raise HTTPException(404, "Không tìm thấy đề thi.")

@@ -7,3 +7,6 @@ backend/app/static/
 frontend/build/
 frontend/.dart_tool/
 *.apk
+backend/app/frontend/
+backend/web/openapi.json
+*.docx.tmp
